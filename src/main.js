@@ -186,7 +186,9 @@ function animate() {
   } else {
     renderer.setScissorTest(false);
     renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
-    renderer.render(scene, camera);
+    renderer.render(
+    , camera);
   }
 }
 
+animate();
