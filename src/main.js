@@ -1,0 +1,186 @@
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
+
+// Scene
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x222831);
+
+// Camera
+const camera = new THREE.PerspectiveCamera(
+  75, window.innerWidth / window.innerHeight, 0.1, 100
+);
+camera.position.set(0, 1.6, 0);
+camera.rotation.order = 'YXZ';
+
+// Renderer
+const renderer = new THREE.WebGLRenderer({
+  antialias: true
+});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+document.getElementById('views').appendChild(renderer.domElement);
+
+// Lighting
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444455, 2));
+
+const light = new THREE.DirectionalLight(0xffffff, 1.5);
+light.position.set(4, 8, 5);
+scene.add(light);
+
+// Room
+const room = new THREE.Group();
+scene.add(room);
+
+const floor = new THREE.Mesh(
+  new THREE.PlaneGeometry(10, 10),
+  new THREE.MeshStandardMaterial({ color: 0x777777 })
+);
+floor.rotation.x = -Math.PI / 2;
+floor.position.y = 0;
+room.add(floor);
+
+const ceiling = new THREE.Mesh(
+  new THREE.PlaneGeometry(10, 10),
+  new THREE.MeshStandardMaterial({ color: 0xcccccc })
+);
+ceiling.rotation.x = Math.PI / 2;
+ceiling.position.y = 3;
+room.add(ceiling);
+
+function wall(width, height, x, y, z, rotationY, color) {
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(width, height),
+    new THREE.MeshStandardMaterial({ color })
+  );
+  mesh.position.set(x, y, z);
+  mesh.rotation.y = rotationY;
+  room.add(mesh);
+}
+
+wall(10, 3, 0, 1.5, -5, 0, 0x888899);
+wall(10, 3, 0, 1.5, 5, Math.PI, 0x888899);
+wall(10, 3, -5, 1.5, 0, Math.PI / 2, 0x999999);
+wall(10, 3, 5, 1.5, 0, -Math.PI / 2, 0x999999);
+
+// Camera movement
+let yaw = 0;
+let pitch = 0;
+
+function rotateCamera(dx, dy) {
+  yaw -= dx;
+  pitch -= dy;
+  pitch = Math.max(-1.4, Math.min(1.4, pitch));
+
+  camera.rotation.set(pitch, yaw, 0, 'YXZ');
+}
+
+// Buttons
+document.getElementById('turn-left').addEventListener('click', () => {
+  rotateCamera(0.35, 0);
+});
+
+document.getElementById('turn-right').addEventListener('click', () => {
+  rotateCamera(-0.35, 0);
+});
+
+// Touch drag
+let dragging = false;
+let lastX = 0;
+let lastY = 0;
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  dragging = true;
+  lastX = e.clientX;
+  lastY = e.clientY;
+});
+
+window.addEventListener('pointerup', () => {
+  dragging = false;
+});
+
+window.addEventListener('pointermove', (e) => {
+  if (!dragging) return;
+
+  const dx = e.clientX - lastX;
+  const dy = e.clientY - lastY;
+
+  lastX = e.clientX;
+  lastY = e.clientY;
+
+  rotateCamera(dx * 0.005, dy * 0.005);
+});
+
+// VR rendering groundwork
+let vrMode = false;
+
+const vrFrame = document.getElementById('vr-frame');
+const viewsContainer = document.getElementById('views');
+const vrButton = document.getElementById('vr-toggle');
+
+const leftCamera = new THREE.PerspectiveCamera(75, 1, 0.1, 100);
+const rightCamera = new THREE.PerspectiveCamera(75, 1, 0.1, 100);
+
+vrButton.addEventListener('click', () => {
+  vrMode = !vrMode;
+  document.body.classList.toggle('vr', vrMode);
+  vrFrame.classList.toggle('hidden', !vrMode);
+  viewsContainer.style.display = vrMode ? 'grid' : 'block';
+  viewsContainer.style.gridTemplateColumns = vrMode ? '1fr 1fr' : '1fr';
+  renderer.setScissorTest(vrMode);
+});
+
+function syncCamera(source, target) {
+  target.position.copy(source.position);
+  target.rotation.copy(source.rotation);
+  target.fov = source.fov;
+  target.near = source.near;
+  target.far = source.far;
+  target.updateProjectionMatrix();
+}
+
+// Resize
+window.addEventListener('resize', () => {
+  if (!vrMode) {
+    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.updateProjectionMatrix();
+  }
+  renderer.setSize(window.innerWidth, window.innerHeight);
+});
+
+// Render
+function animate() {
+  requestAnimationFrame(animate);
+
+  if (vrMode) {
+    const width = window.innerWidth / 2;
+    const height = window.innerHeight;
+
+    syncCamera(camera, leftCamera);
+    syncCamera(camera, rightCamera);
+
+    leftCamera.aspect = width / height;
+    rightCamera.aspect = width / height;
+
+    leftCamera.position.x -= 0.032;
+    rightCamera.position.x += 0.032;
+
+    leftCamera.updateProjectionMatrix();
+    rightCamera.updateProjectionMatrix();
+
+    renderer.setScissorTest(true);
+    renderer.setViewport(0, 0, width, height);
+    renderer.setScissor(0, 0, width, height);
+    renderer.render(scene, leftCamera);
+
+    renderer.setViewport(width, 0, width, height);
+    renderer.setScissor(width, 0, width, height);
+    renderer.render(scene, rightCamera);
+  } else {
+    renderer.setScissorTest(false);
+    renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
+    renderer.render(scene, camera);
+  }
+}
+
+animate();
