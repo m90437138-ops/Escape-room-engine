@@ -130,12 +130,19 @@ vrButton.addEventListener('click', () => {
   renderer.setScissorTest(vrMode);
 });
 
-function syncCamera(source, target) {
+function syncCamera(source, target, eyeOffset) {
   target.position.copy(source.position);
-  target.rotation.copy(source.rotation);
+
+  const offset = new THREE.Vector3(eyeOffset, 0, 0);
+  offset.applyQuaternion(source.quaternion);
+
+  target.position.add(offset);
+  target.quaternion.copy(source.quaternion);
+
   target.fov = source.fov;
   target.near = source.near;
   target.far = source.far;
+
   target.updateProjectionMatrix();
 }
 
@@ -183,4 +190,3 @@ function animate() {
   }
 }
 
-animate();
