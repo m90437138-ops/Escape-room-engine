@@ -61,7 +61,7 @@ async function startEngine() {
       camera.rotation.set(pitch, yaw, 0, 'YXZ');
     }
     
-    // Tilt-to-jump: in landscape, raw beta is the forward/backward axis.
+    // Tilt-to-jump: in landscape, use the gamma axis.
     // Calibrate the starting angle, jump after an 11-degree tilt, and
     // re-arm after returning close to the starting angle.
     let motionEnabled = false;
@@ -129,18 +129,18 @@ async function startEngine() {
       const orientationName = window.matchMedia('(orientation: landscape)').matches ? 'Landscape' : 'Portrait';
       if (labTilt) labTilt.textContent = `${orientationName} · Beta: ${beta.toFixed(0)}°   Gamma: ${gamma.toFixed(0)}°`;
 
-      // Jump only from forward/backward tilt while the phone is landscape.
+      // Jump from the gamma axis while the phone is landscape.
       if (window.matchMedia('(orientation: landscape)').matches) {
         // DeviceOrientation beta can jump by ~180° when gamma crosses
         // its ±90° singularity. Treat that as a coordinate flip, not a tilt.
         const betaFlipped = lastJumpBeta !== null && Math.abs(beta - lastJumpBeta) > 90;
         lastJumpBeta = beta;
         if (betaFlipped) {
-          jumpTiltReference = beta;
+          jumpTiltReference = gamma;
           jumpTiltArmed = false;
         } else {
-          if (jumpTiltReference === null) jumpTiltReference = beta;
-          const tiltFromStart = Math.abs(beta - jumpTiltReference);
+          if (jumpTiltReference === null) jumpTiltReference = gamma;
+          const tiltFromStart = Math.abs(gamma - jumpTiltReference);
           if (tiltFromStart >= 11 && jumpTiltArmed) {
             jumpTiltArmed = false;
             jump();
