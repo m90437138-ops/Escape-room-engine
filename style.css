@@ -51,3 +51,8 @@ html, body {
 @media (min-width: 800px) {
   #move-stick { width: 132px; height: 132px; }
 }
+
+#move-stick.is-hidden {
+  opacity: 0;
+  pointer-events: auto;
+}
