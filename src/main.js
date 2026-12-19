@@ -141,7 +141,7 @@ async function startEngine() {
         } else {
           if (jumpTiltReference === null) jumpTiltReference = gamma;
           const tiltFromStart = Math.abs(gamma - jumpTiltReference);
-          if (tiltFromStart >= 11 && jumpTiltArmed) {
+          if (tiltFromStart >= 8 && jumpTiltArmed) {
             jumpTiltArmed = false;
             jump();
           } else if (tiltFromStart <= 5) {
