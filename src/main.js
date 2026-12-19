@@ -61,11 +61,12 @@ async function startEngine() {
       camera.rotation.set(pitch, yaw, 0, 'YXZ');
     }
     
-    // Phone-shake jump. Motion access is enabled by the first screen touch
-    // so iOS can show its required permission prompt without adding a button.
+    // Tilt-to-jump: in landscape, raw beta is the forward/backward axis.
+    // Calibrate the starting angle, jump after an 11-degree tilt, and
+    // re-arm after returning close to the starting angle.
     let motionEnabled = false;
-    let lastShakeTime = 0;
-    let lastMotionSample = null;
+    let jumpTiltReference = null;
+    let jumpTiltArmed = true;
     let verticalVelocity = 0;
     const groundY = 1.6;
     let grounded = true;
@@ -76,48 +77,18 @@ async function startEngine() {
       verticalVelocity = 4.8;
     }
 
-    function handleDeviceMotion(event) {
-      const acceleration = event.acceleration;
-      let strength = 0;
-
-      if (acceleration && acceleration.x !== null &&
-          acceleration.y !== null && acceleration.z !== null) {
-        strength = Math.hypot(acceleration.x, acceleration.y, acceleration.z);
-      } else {
-        // Fallback for browsers that only expose acceleration including gravity.
-        const sample = event.accelerationIncludingGravity;
-        if (!sample || sample.x === null || sample.y === null || sample.z === null) return;
-        const current = { x: sample.x, y: sample.y, z: sample.z };
-        if (lastMotionSample) {
-          strength = Math.hypot(
-            current.x - lastMotionSample.x,
-            current.y - lastMotionSample.y,
-            current.z - lastMotionSample.z
-          );
-        }
-        lastMotionSample = current;
-      }
-
-      const now = performance.now();
-      if (strength > 13.5 && now - lastShakeTime > 650) {
-        lastShakeTime = now;
-        jump();
-      }
-    }
-
     async function enableMotionJump() {
-      if (motionEnabled || !('DeviceMotionEvent' in window)) return;
+      if (motionEnabled || !('DeviceOrientationEvent' in window)) return;
       try {
-        if (typeof DeviceMotionEvent.requestPermission === 'function') {
-          const permission = await DeviceMotionEvent.requestPermission();
+        if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+          const permission = await DeviceOrientationEvent.requestPermission();
           if (permission !== 'granted') return;
         }
-        window.addEventListener('devicemotion', handleDeviceMotion, { passive: true });
         window.addEventListener('deviceorientation', handleTiltSample, { passive: true });
         motionEnabled = true;
-        setLabStatus('Motion sensors connected. Ready to record.');
+        setLabStatus('Tilt controls connected. Tilt forward or backward to jump.');
       } catch (error) {
-        console.warn('Motion controls could not be enabled:', error);
+        console.warn('Tilt controls could not be enabled:', error);
       }
     }
     document.addEventListener('pointerdown', enableMotionJump, { once: true });
@@ -156,6 +127,21 @@ async function startEngine() {
       const gamma = axes.gamma;
       const orientationName = window.matchMedia('(orientation: landscape)').matches ? 'Landscape' : 'Portrait';
       if (labTilt) labTilt.textContent = `${orientationName} · Beta: ${beta.toFixed(0)}°   Gamma: ${gamma.toFixed(0)}°`;
+
+      // Jump only from forward/backward tilt while the phone is landscape.
+      if (window.matchMedia('(orientation: landscape)').matches) {
+        if (jumpTiltReference === null) jumpTiltReference = beta;
+        const tiltFromStart = Math.abs(beta - jumpTiltReference);
+        if (tiltFromStart >= 11 && jumpTiltArmed) {
+          jumpTiltArmed = false;
+          jump();
+        } else if (tiltFromStart <= 5) {
+          jumpTiltArmed = true;
+        }
+      } else {
+        jumpTiltReference = null;
+        jumpTiltArmed = true;
+      }
 
       if (labMode === 'idle') return;
       const now = performance.now();
