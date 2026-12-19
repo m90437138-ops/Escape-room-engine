@@ -20,37 +20,45 @@ async function startEngine() {
     light.position.set(4, 8, 5);
     scene.add(light);
     
-    const room = new THREE.Group();
-    scene.add(room);
-    
-    const floor = new THREE.Mesh(
-      new THREE.PlaneGeometry(10, 10),
-      new THREE.MeshStandardMaterial({ color: 0x777777 })
-    );
-    floor.rotation.x = -Math.PI / 2;
-    room.add(floor);
-    
-    const ceiling = new THREE.Mesh(
-      new THREE.PlaneGeometry(10, 10),
-      new THREE.MeshStandardMaterial({ color: 0xcccccc })
-    );
-    ceiling.rotation.x = Math.PI / 2;
-    ceiling.position.y = 3;
-    room.add(ceiling);
-    
-    function wall(width, height, x, y, z, rotationY, color) {
-      const mesh = new THREE.Mesh(
-        new THREE.PlaneGeometry(width, height),
-        new THREE.MeshStandardMaterial({ color })
-      );
-      mesh.position.set(x, y, z);
-      mesh.rotation.y = rotationY;
-      room.add(mesh);
+    // Parkour test course: open-air platforms arranged in a forward route.
+    const course = new THREE.Group();
+    scene.add(course);
+    scene.background = new THREE.Color(0x9bb9d0);
+    scene.fog = new THREE.Fog(0x9bb9d0, 28, 75);
+    const platformMaterial = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.82 });
+    const platforms = [];
+    function platform(x, top, z, width, depth, color, label) {
+      const height = 0.35;
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), platformMaterial(color));
+      mesh.position.set(x, top - height / 2, z);
+      course.add(mesh);
+      platforms.push({ x, z, halfW: width / 2, halfD: depth / 2, top });
+      if (label) {
+        const marker = new THREE.Mesh(new THREE.BoxGeometry(width * 0.72, 0.035, 0.08), platformMaterial(0xffffff));
+        marker.position.set(x, top + 0.025, z + depth * 0.28);
+        course.add(marker);
+      }
+      return mesh;
     }
-    wall(10, 3, 0, 1.5, -5, 0, 0x888899);
-    wall(10, 3, 0, 1.5, 5, Math.PI, 0x888899);
-    wall(10, 3, -5, 1.5, 0, Math.PI / 2, 0x999999);
-    wall(10, 3, 5, 1.5, 0, -Math.PI / 2, 0x999999);
+    // Start, warm-up stones, rising staircase, long jump, precision route, finish.
+    platform(0, 0, 0, 5, 5, 0x536879, true);
+    platform(0, 0.25, -4.2, 2.8, 2.4, 0x4f9e91, true);
+    platform(1.5, 0.5, -7.5, 2.4, 2.2, 0x4f9e91, true);
+    platform(-0.2, 0.75, -10.8, 2.4, 2.2, 0x4f9e91, true);
+    platform(-0.2, 1.05, -14.0, 3.0, 2.4, 0xd5a84b, true);
+    platform(-0.2, 1.05, -19.0, 4.0, 3.0, 0xd58b4b, true);
+    platform(-1.8, 1.35, -23.0, 1.8, 1.8, 0x8b83c7, true);
+    platform(0.0, 1.65, -26.0, 1.8, 1.8, 0x8b83c7, true);
+    platform(1.8, 1.95, -29.0, 1.8, 1.8, 0x8b83c7, true);
+    platform(1.8, 1.95, -33.0, 4.5, 4.0, 0x5c9b65, true);
+    // Simple distant scenery gives the course a horizon without obstructing play.
+    const sun = new THREE.Mesh(new THREE.SphereGeometry(2.2, 20, 16), new THREE.MeshBasicMaterial({ color: 0xffe4a3 }));
+    sun.position.set(-12, 16, -42);
+    course.add(sun);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x526b62, roughness: 1 }));
+    ground.rotation.x = -Math.PI / 2;
+    ground.position.set(0, -14, -18);
+    course.add(ground);
     
     // Player camera
     let yaw = 0;
@@ -69,7 +77,7 @@ async function startEngine() {
     let lastJumpBeta = null;
     let jumpTiltArmed = true;
     let verticalVelocity = 0;
-    const groundY = 1.6;
+    let groundY = 1.6;
     let grounded = true;
 
     function jump() {
@@ -390,23 +398,37 @@ async function startEngine() {
       camera.position.x += velocity.x * delta;
       camera.position.z += velocity.z * delta;
 
-      // Simple grounded jump physics, with a ceiling limit.
+      // Jump physics plus top-surface landing on parkour platforms.
       if (!grounded) {
+        const previousFeet = camera.position.y - 1.6;
         verticalVelocity -= 13 * delta;
         camera.position.y += verticalVelocity * delta;
-        if (camera.position.y <= groundY) {
-          camera.position.y = groundY;
+        const currentFeet = camera.position.y - 1.6;
+        if (verticalVelocity <= 0) {
+          let landingTop = null;
+          for (const p of platforms) {
+            const inside = Math.abs(camera.position.x - p.x) <= p.halfW - playerRadius * 0.35 &&
+              Math.abs(camera.position.z - p.z) <= p.halfD - playerRadius * 0.35;
+            if (inside && previousFeet >= p.top - 0.12 && currentFeet <= p.top + 0.08) {
+              if (landingTop === null || p.top > landingTop) landingTop = p.top;
+            }
+          }
+          if (landingTop !== null) {
+            groundY = landingTop + 1.6;
+            camera.position.y = groundY;
+            verticalVelocity = 0;
+            grounded = true;
+          }
+        }
+        // Falling off the course returns the player to the start platform.
+        if (camera.position.y < -10) {
+          camera.position.set(0, 1.6, 0);
+          groundY = 1.6;
           verticalVelocity = 0;
           grounded = true;
-        } else if (camera.position.y >= 2.65) {
-          camera.position.y = 2.65;
-          verticalVelocity = Math.min(0, verticalVelocity);
+          velocity.set(0, 0, 0);
         }
       }
-
-      // Keep the player inside the 10 x 10 room for now.
-      camera.position.x = THREE.MathUtils.clamp(camera.position.x, -5 + playerRadius, 5 - playerRadius);
-      camera.position.z = THREE.MathUtils.clamp(camera.position.z, -5 + playerRadius, 5 - playerRadius);
     }
     
     
