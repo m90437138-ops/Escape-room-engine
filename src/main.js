@@ -62,20 +62,27 @@ async function startEngine() {
     }
     
     // Look: drag on the right side on touch devices, or anywhere with a mouse.
-    let dragging = false;
+    // Only the first active look pointer may turn the camera.
+    // Ignore additional touches until that pointer is released.
+    let lookPointer = null;
     let lastX = 0;
     let lastY = 0;
     renderer.domElement.addEventListener('pointerdown', (event) => {
+      if (lookPointer !== null) return;
       if (event.pointerType === 'touch' && event.clientX < window.innerWidth * 0.48) return;
-      dragging = true;
+      lookPointer = event.pointerId;
       lastX = event.clientX;
       lastY = event.clientY;
       renderer.domElement.setPointerCapture(event.pointerId);
     });
-    window.addEventListener('pointerup', () => { dragging = false; });
-    window.addEventListener('pointercancel', () => { dragging = false; });
+    function releaseLookPointer(event) {
+      if (event.pointerId !== lookPointer) return;
+      lookPointer = null;
+    }
+    window.addEventListener('pointerup', releaseLookPointer);
+    window.addEventListener('pointercancel', releaseLookPointer);
     window.addEventListener('pointermove', (event) => {
-      if (!dragging) return;
+      if (event.pointerId !== lookPointer) return;
       const dx = event.clientX - lastX;
       const dy = event.clientY - lastY;
       lastX = event.clientX;
