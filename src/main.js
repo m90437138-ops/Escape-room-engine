@@ -145,8 +145,8 @@ async function startEngine() {
     function getTiltAxes(rawBeta, rawGamma) {
       const isLandscape = window.matchMedia('(orientation: landscape)').matches;
       return isLandscape
-        ? { beta: rawGamma, gamma: rawBeta }
-        : { beta: rawBeta, gamma: rawGamma };
+        ? { beta: rawBeta, gamma: rawGamma }
+        : { beta: rawGamma, gamma: rawBeta };
     }
 
     function handleTiltSample(event) {
