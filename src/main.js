@@ -89,8 +89,32 @@ async function startEngine() {
     let stickPointer = null;
     let moveX = 0;
     let moveY = 0;
+    let joystickHidden = false;
+    let lastStickTap = 0;
+    let lastTapX = 0;
+    let lastTapY = 0;
     const keys = Object.create(null);
     const stickRadius = 42;
+
+    // Double-tap the joystick area to hide it; double-tap the same
+    // bottom-left area again to bring it back.
+    stick.addEventListener('pointerdown', (event) => {
+      const now = performance.now();
+      const closeToLastTap = Math.hypot(event.clientX - lastTapX, event.clientY - lastTapY) < 38;
+      if (now - lastStickTap < 360 && closeToLastTap) {
+        joystickHidden = !joystickHidden;
+        stick.classList.toggle('is-hidden', joystickHidden);
+        moveX = 0;
+        moveY = 0;
+        knob.style.transform = 'translate(0px, 0px)';
+        lastStickTap = 0;
+        event.preventDefault();
+        return;
+      }
+      lastStickTap = now;
+      lastTapX = event.clientX;
+      lastTapY = event.clientY;
+    }, true);
 
     function updateStick(event) {
       const rect = stick.getBoundingClientRect();
@@ -109,13 +133,14 @@ async function startEngine() {
     }
 
     stick.addEventListener('pointerdown', (event) => {
+      if (joystickHidden) return;
       event.preventDefault();
       stickPointer = event.pointerId;
       stick.setPointerCapture(event.pointerId);
       updateStick(event);
     });
     stick.addEventListener('pointermove', (event) => {
-      if (event.pointerId === stickPointer) updateStick(event);
+      if (!joystickHidden && event.pointerId === stickPointer) updateStick(event);
     });
     function releaseStick(event) {
       if (event.pointerId !== stickPointer) return;
