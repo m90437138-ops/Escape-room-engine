@@ -64,7 +64,7 @@ async function startEngine() {
     let dragging = false;
     let lastX = 0;
     let lastY = 0;
-    renderer.domElement.addEventListener('pointerdown', (event) => {
+    if (renderer.domElement) renderer.domElement.addEventListener('pointerdown', (event) => {
       dragging = true;
       lastX = event.clientX;
       lastY = event.clientY;
