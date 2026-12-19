@@ -20,45 +20,37 @@ async function startEngine() {
     light.position.set(4, 8, 5);
     scene.add(light);
     
-    // Parkour test course: open-air platforms arranged in a forward route.
-    const course = new THREE.Group();
-    scene.add(course);
-    scene.background = new THREE.Color(0x9bb9d0);
-    scene.fog = new THREE.Fog(0x9bb9d0, 28, 75);
-    const platformMaterial = (color) => new THREE.MeshStandardMaterial({ color, roughness: 0.82 });
-    const platforms = [];
-    function platform(x, top, z, width, depth, color, label) {
-      const height = 0.35;
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), platformMaterial(color));
-      mesh.position.set(x, top - height / 2, z);
-      course.add(mesh);
-      platforms.push({ x, z, halfW: width / 2, halfD: depth / 2, top });
-      if (label) {
-        const marker = new THREE.Mesh(new THREE.BoxGeometry(width * 0.72, 0.035, 0.08), platformMaterial(0xffffff));
-        marker.position.set(x, top + 0.025, z + depth * 0.28);
-        course.add(marker);
-      }
-      return mesh;
+    const room = new THREE.Group();
+    scene.add(room);
+    
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(10, 10),
+      new THREE.MeshStandardMaterial({ color: 0x777777 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    room.add(floor);
+    
+    const ceiling = new THREE.Mesh(
+      new THREE.PlaneGeometry(10, 10),
+      new THREE.MeshStandardMaterial({ color: 0xcccccc })
+    );
+    ceiling.rotation.x = Math.PI / 2;
+    ceiling.position.y = 3;
+    room.add(ceiling);
+    
+    function wall(width, height, x, y, z, rotationY, color) {
+      const mesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(width, height),
+        new THREE.MeshStandardMaterial({ color })
+      );
+      mesh.position.set(x, y, z);
+      mesh.rotation.y = rotationY;
+      room.add(mesh);
     }
-    // Start, warm-up stones, rising staircase, long jump, precision route, finish.
-    platform(0, 0, 0, 5, 5, 0x536879, true);
-    platform(0, 0.25, -4.2, 2.8, 2.4, 0x4f9e91, true);
-    platform(1.5, 0.5, -7.5, 2.4, 2.2, 0x4f9e91, true);
-    platform(-0.2, 0.75, -10.8, 2.4, 2.2, 0x4f9e91, true);
-    platform(-0.2, 1.05, -14.0, 3.0, 2.4, 0xd5a84b, true);
-    platform(-0.2, 1.05, -17.5, 4.0, 3.0, 0xd58b4b, true);
-    platform(-1.8, 1.35, -21.5, 1.8, 1.8, 0x8b83c7, true);
-    platform(0.0, 1.65, -24.5, 1.8, 1.8, 0x8b83c7, true);
-    platform(1.8, 1.95, -27.5, 1.8, 1.8, 0x8b83c7, true);
-    platform(1.8, 1.95, -31.5, 4.5, 4.0, 0x5c9b65, true);
-    // Simple distant scenery gives the course a horizon without obstructing play.
-    const sun = new THREE.Mesh(new THREE.SphereGeometry(2.2, 20, 16), new THREE.MeshBasicMaterial({ color: 0xffe4a3 }));
-    sun.position.set(-12, 16, -42);
-    course.add(sun);
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: 0x526b62, roughness: 1 }));
-    ground.rotation.x = -Math.PI / 2;
-    ground.position.set(0, -14, -18);
-    course.add(ground);
+    wall(10, 3, 0, 1.5, -5, 0, 0x888899);
+    wall(10, 3, 0, 1.5, 5, Math.PI, 0x888899);
+    wall(10, 3, -5, 1.5, 0, Math.PI / 2, 0x999999);
+    wall(10, 3, 5, 1.5, 0, -Math.PI / 2, 0x999999);
     
     // Player camera
     let yaw = 0;
@@ -69,16 +61,17 @@ async function startEngine() {
       camera.rotation.set(pitch, yaw, 0, 'YXZ');
     }
     
-    // Tilt-to-jump: in landscape, use the gamma axis.
-    // Calibrate the starting angle, jump after an 11-degree tilt, and
-    // re-arm after returning close to the starting angle.
-    let motionEnabled = false;
-    let jumpTiltReference = null;
-    let lastJumpBeta = null;
-    let jumpTiltArmed = true;
+    // Double-tap jump on the right side of the screen.
     let verticalVelocity = 0;
-    let groundY = 1.6;
+    const groundY = 1.6;
     let grounded = true;
+    let lastRightTap = 0;
+    let lastRightTapX = 0;
+    let lastRightTapY = 0;
+    let rightTapPointer = null;
+    let rightTapStartX = 0;
+    let rightTapStartY = 0;
+    let rightTapStartTime = 0;
 
     function jump() {
       if (!grounded) return;
@@ -86,189 +79,48 @@ async function startEngine() {
       verticalVelocity = 4.8;
     }
 
-    async function enableMotionJump() {
-      if (motionEnabled || !('DeviceOrientationEvent' in window)) return;
-      try {
-        if (typeof DeviceOrientationEvent.requestPermission === 'function') {
-          const permission = await DeviceOrientationEvent.requestPermission();
-          if (permission !== 'granted') return;
-        }
-        window.addEventListener('deviceorientation', handleTiltSample, { passive: true });
-        motionEnabled = true;
-        setLabStatus('Tilt controls connected. Tilt forward or backward to jump.');
-      } catch (error) {
-        console.warn('Tilt controls could not be enabled:', error);
-      }
-    }
-    document.addEventListener('pointerdown', enableMotionJump, { once: true });
+    renderer.domElement.addEventListener('pointerdown', (event) => {
+      if (event.pointerType !== 'touch' || event.clientX < window.innerWidth * 0.48) return;
+      rightTapPointer = event.pointerId;
+      rightTapStartX = event.clientX;
+      rightTapStartY = event.clientY;
+      rightTapStartTime = performance.now();
+    });
 
-    // Motion Lab: record a short tilt sequence and compare future attempts.
-    const labToggle = document.getElementById('motion-lab-toggle');
-    const labPanel = document.getElementById('motion-lab');
-    const labStatus = document.getElementById('motion-lab-status');
-    const labTilt = document.getElementById('motion-lab-tilt');
-    const recordButton = document.getElementById('motion-record');
-    const testButton = document.getElementById('motion-test');
-    let labMode = 'idle';
-    let capture = [];
-    let savedGesture = null;
-    let lastCaptureSample = 0;
-    const captureLength = 20;
-    const captureInterval = 80;
-
-    function setLabStatus(message) {
-      if (labStatus) labStatus.textContent = message;
-    }
-
-    // DeviceOrientation beta/gamma axes trade places when the phone
-    // rotates between portrait and landscape. Keep the lab axes consistent.
-    function getTiltAxes(rawBeta, rawGamma) {
-      const isLandscape = window.matchMedia('(orientation: landscape)').matches;
-      return isLandscape
-        ? { beta: rawBeta, gamma: rawGamma }
-        : { beta: rawGamma, gamma: rawBeta };
-    }
-
-    function handleTiltSample(event) {
-      if (event.beta === null || event.gamma === null) return;
-      const axes = getTiltAxes(event.beta, event.gamma);
-      const beta = axes.beta;
-      const gamma = axes.gamma;
-      const orientationName = window.matchMedia('(orientation: landscape)').matches ? 'Landscape' : 'Portrait';
-      if (labTilt) labTilt.textContent = `${orientationName} · Beta: ${beta.toFixed(0)}°   Gamma: ${gamma.toFixed(0)}°`;
-
-      // Jump from the gamma axis while the phone is landscape.
-      if (window.matchMedia('(orientation: landscape)').matches) {
-        // DeviceOrientation beta can jump by ~180° when gamma crosses
-        // its ±90° singularity. Treat that as a coordinate flip, not a tilt.
-        const betaFlipped = lastJumpBeta !== null && Math.abs(beta - lastJumpBeta) > 90;
-        lastJumpBeta = beta;
-        if (betaFlipped) {
-          jumpTiltReference = gamma;
-          jumpTiltArmed = false;
-        } else {
-          if (jumpTiltReference === null) jumpTiltReference = gamma;
-          const tiltFromStart = Math.abs(gamma - jumpTiltReference);
-          if (tiltFromStart >= 8 && jumpTiltArmed) {
-            jumpTiltArmed = false;
-            jump();
-          } else if (tiltFromStart <= 7) {
-            jumpTiltArmed = true;
-          }
-        }
-      } else {
-        jumpTiltReference = null;
-        lastJumpBeta = null;
-        jumpTiltArmed = true;
-      }
-
-      if (labMode === 'idle') return;
+    window.addEventListener('pointerup', (event) => {
+      if (event.pointerId !== rightTapPointer) return;
+      rightTapPointer = null;
+      const elapsed = performance.now() - rightTapStartTime;
+      const moved = Math.hypot(event.clientX - rightTapStartX, event.clientY - rightTapStartY);
+      if (elapsed > 260 || moved > 18) return;
       const now = performance.now();
-      if (now - lastCaptureSample < captureInterval) return;
-      lastCaptureSample = now;
-
-      if (capture.length === 0) {
-        capture.push({ beta: 0, gamma: 0 });
+      const closeToLastTap = Math.hypot(event.clientX - lastRightTapX, event.clientY - lastRightTapY) < 70;
+      if (now - lastRightTap < 340 && closeToLastTap) {
+        jump();
+        lastRightTap = 0;
       } else {
-        capture.push({
-          beta: beta - capture[0].rawBeta,
-          gamma: gamma - capture[0].rawGamma
-        });
-      }
-      if (capture.length === 1) {
-        capture[0].rawBeta = beta;
-        capture[0].rawGamma = gamma;
-      }
-      if (capture.length >= captureLength) {
-        const signature = capture.map(point => ({ beta: point.beta, gamma: point.gamma }));
-        if (labMode === 'record') {
-          savedGesture = signature;
-          setLabStatus('Gesture saved in this session. Press Test, then repeat it.');
-        } else if (labMode === 'test') {
-          let total = 0;
-          for (let i = 0; i < captureLength; i++) {
-            const db = signature[i].beta - savedGesture[i].beta;
-            const dg = signature[i].gamma - savedGesture[i].gamma;
-            total += db * db + dg * dg;
-          }
-          const error = Math.sqrt(total / (captureLength * 2));
-          setLabStatus(error < 16 ? `Match! Similarity error: ${error.toFixed(1)}°` : `Not quite — error: ${error.toFixed(1)}°. Try the motion again.`);
-        }
-        labMode = 'idle';
-        capture = [];
-        recordButton.disabled = false;
-        testButton.disabled = !savedGesture;
-      }
-    }
-
-
-    function handleScreenOrientationChange() {
-      if (labMode !== 'idle') {
-        labMode = 'idle';
-        capture = [];
-        recordButton.disabled = false;
-        testButton.disabled = !savedGesture;
-        setLabStatus('Orientation changed. Recording cancelled — start again in this orientation.');
-      } else {
-        setLabStatus('Orientation changed. Beta and Gamma axes have been remapped.');
-      }
-    }
-    window.addEventListener('orientationchange', handleScreenOrientationChange);
-    window.addEventListener('resize', handleScreenOrientationChange);
-
-    labToggle.addEventListener('click', () => {
-      labPanel.classList.toggle('is-open');
-      if (labPanel.classList.contains('is-open') && !motionEnabled) {
-        setLabStatus('Allow motion access when your browser asks, then record a gesture.');
+        lastRightTap = now;
+        lastRightTapX = event.clientX;
+        lastRightTapY = event.clientY;
       }
     });
 
-    recordButton.addEventListener('click', () => {
-      if (!motionEnabled) {
-        setLabStatus('Motion sensors are not available or permission was denied. Reload and allow motion access.');
-        return;
-      }
-      capture = [];
-      lastCaptureSample = 0;
-      labMode = 'record';
-      recordButton.disabled = true;
-      testButton.disabled = true;
-      setLabStatus('Recording for about 1.6 seconds — move the phone now.');
-    });
-
-    testButton.addEventListener('click', () => {
-      if (!savedGesture || !motionEnabled) return;
-      capture = [];
-      lastCaptureSample = 0;
-      labMode = 'test';
-      recordButton.disabled = true;
-      testButton.disabled = true;
-      setLabStatus('Testing for about 1.6 seconds — repeat your saved movement.');
-    });
-
-
+    
     // Look: drag on the right side on touch devices, or anywhere with a mouse.
-    // Only the first active look pointer may turn the camera.
-    // Ignore additional touches until that pointer is released.
-    let lookPointer = null;
+    let dragging = false;
     let lastX = 0;
     let lastY = 0;
     renderer.domElement.addEventListener('pointerdown', (event) => {
-      if (lookPointer !== null) return;
       if (event.pointerType === 'touch' && event.clientX < window.innerWidth * 0.48) return;
-      lookPointer = event.pointerId;
+      dragging = true;
       lastX = event.clientX;
       lastY = event.clientY;
       renderer.domElement.setPointerCapture(event.pointerId);
     });
-    function releaseLookPointer(event) {
-      if (event.pointerId !== lookPointer) return;
-      lookPointer = null;
-    }
-    window.addEventListener('pointerup', releaseLookPointer);
-    window.addEventListener('pointercancel', releaseLookPointer);
+    window.addEventListener('pointerup', () => { dragging = false; });
+    window.addEventListener('pointercancel', () => { dragging = false; });
     window.addEventListener('pointermove', (event) => {
-      if (event.pointerId !== lookPointer) return;
+      if (!dragging) return;
       const dx = event.clientX - lastX;
       const dy = event.clientY - lastY;
       lastX = event.clientX;
@@ -351,12 +203,6 @@ async function startEngine() {
     window.addEventListener('keyup', (event) => {
       keys[event.key.toLowerCase()] = false;
     });
-    window.addEventListener('keydown', (event) => {
-      if (event.code === 'Space') {
-        event.preventDefault();
-        jump();
-      }
-    });
     window.addEventListener('blur', () => {
       for (const key in keys) keys[key] = false;
       moveX = 0;
@@ -398,37 +244,22 @@ async function startEngine() {
       camera.position.x += velocity.x * delta;
       camera.position.z += velocity.z * delta;
 
-      // Jump physics plus top-surface landing on parkour platforms.
       if (!grounded) {
-        const previousFeet = camera.position.y - 1.6;
         verticalVelocity -= 13 * delta;
         camera.position.y += verticalVelocity * delta;
-        const currentFeet = camera.position.y - 1.6;
-        if (verticalVelocity <= 0) {
-          let landingTop = null;
-          for (const p of platforms) {
-            const inside = Math.abs(camera.position.x - p.x) <= p.halfW - playerRadius * 0.35 &&
-              Math.abs(camera.position.z - p.z) <= p.halfD - playerRadius * 0.35;
-            if (inside && previousFeet >= p.top - 0.12 && currentFeet <= p.top + 0.08) {
-              if (landingTop === null || p.top > landingTop) landingTop = p.top;
-            }
-          }
-          if (landingTop !== null) {
-            groundY = landingTop + 1.6;
-            camera.position.y = groundY;
-            verticalVelocity = 0;
-            grounded = true;
-          }
-        }
-        // Falling off the course returns the player to the start platform.
-        if (camera.position.y < -10) {
-          camera.position.set(0, 1.6, 0);
-          groundY = 1.6;
+        if (camera.position.y <= groundY) {
+          camera.position.y = groundY;
           verticalVelocity = 0;
           grounded = true;
-          velocity.set(0, 0, 0);
+        } else if (camera.position.y >= 2.65) {
+          camera.position.y = 2.65;
+          verticalVelocity = Math.min(0, verticalVelocity);
         }
       }
+
+      // Keep the player inside the 10 x 10 room for now.
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x, -5 + playerRadius, 5 - playerRadius);
+      camera.position.z = THREE.MathUtils.clamp(camera.position.z, -5 + playerRadius, 5 - playerRadius);
     }
     
     
