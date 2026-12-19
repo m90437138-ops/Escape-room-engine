@@ -10,7 +10,8 @@ camera.rotation.order = 'YXZ';
 
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
+const gameElement = document.getElementById('game');
+renderer.setSize(gameElement.clientWidth, gameElement.clientHeight, false);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 document.getElementById('views').appendChild(renderer.domElement);
 
@@ -114,13 +115,19 @@ function syncCamera(source, target, eyeOffset) {
   target.updateProjectionMatrix();
 }
 
-window.addEventListener('resize', () => {
+function resizeRenderer() {
+  const width = gameElement.clientWidth;
+  const height = gameElement.clientHeight;
   if (!vrMode) {
-    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.aspect = width / height;
     camera.updateProjectionMatrix();
   }
-  renderer.setSize(window.innerWidth, window.innerHeight);
-});
+  renderer.setSize(width, height, false);
+}
+window.addEventListener('resize', resizeRenderer);
+if ('ResizeObserver' in window) {
+  new ResizeObserver(resizeRenderer).observe(gameElement);
+}
 
 let previousTime = 0;
 function animate(time = 0) {
@@ -130,8 +137,8 @@ function animate(time = 0) {
   agent.update(delta);
 
   if (vrMode) {
-    const width = window.innerWidth / 2;
-    const height = window.innerHeight;
+    const width = gameElement.clientWidth / 2;
+    const height = gameElement.clientHeight;
     leftCamera.aspect = width / height;
     rightCamera.aspect = width / height;
     syncCamera(camera, leftCamera, -0.032);
@@ -145,7 +152,7 @@ function animate(time = 0) {
     renderer.render(scene, rightCamera);
   } else {
     renderer.setScissorTest(false);
-    renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
+    renderer.setViewport(0, 0, gameElement.clientWidth, gameElement.clientHeight);
     renderer.render(scene, camera);
   }
 }
