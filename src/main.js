@@ -66,6 +66,7 @@ async function startEngine() {
     // re-arm after returning close to the starting angle.
     let motionEnabled = false;
     let jumpTiltReference = null;
+    let lastJumpBeta = null;
     let jumpTiltArmed = true;
     let verticalVelocity = 0;
     const groundY = 1.6;
@@ -130,16 +131,26 @@ async function startEngine() {
 
       // Jump only from forward/backward tilt while the phone is landscape.
       if (window.matchMedia('(orientation: landscape)').matches) {
-        if (jumpTiltReference === null) jumpTiltReference = beta;
-        const tiltFromStart = Math.abs(beta - jumpTiltReference);
-        if (tiltFromStart >= 11 && jumpTiltArmed) {
+        // DeviceOrientation beta can jump by ~180° when gamma crosses
+        // its ±90° singularity. Treat that as a coordinate flip, not a tilt.
+        const betaFlipped = lastJumpBeta !== null && Math.abs(beta - lastJumpBeta) > 90;
+        lastJumpBeta = beta;
+        if (betaFlipped) {
+          jumpTiltReference = beta;
           jumpTiltArmed = false;
-          jump();
-        } else if (tiltFromStart <= 5) {
-          jumpTiltArmed = true;
+        } else {
+          if (jumpTiltReference === null) jumpTiltReference = beta;
+          const tiltFromStart = Math.abs(beta - jumpTiltReference);
+          if (tiltFromStart >= 11 && jumpTiltArmed) {
+            jumpTiltArmed = false;
+            jump();
+          } else if (tiltFromStart <= 5) {
+            jumpTiltArmed = true;
+          }
         }
       } else {
         jumpTiltReference = null;
+        lastJumpBeta = null;
         jumpTiltArmed = true;
       }
 
