@@ -56,3 +56,29 @@ html, body {
   opacity: 0;
   pointer-events: auto;
 }
+
+
+/* Compact, optional motion gesture test panel */
+#motion-lab-toggle {
+  position: absolute; top: max(14px, env(safe-area-inset-top)); right: 14px;
+  z-index: 20; border: 1px solid rgba(255,255,255,.45); border-radius: 20px;
+  padding: 9px 14px; color: white; background: rgba(25,32,42,.82);
+  font: 600 13px system-ui, sans-serif;
+}
+#motion-lab {
+  display: none; position: absolute; z-index: 21; top: max(58px, calc(env(safe-area-inset-top) + 48px));
+  right: 12px; width: min(320px, calc(100vw - 24px)); padding: 14px;
+  color: #f4f6fa; background: rgba(20,26,34,.96); border: 1px solid rgba(255,255,255,.24);
+  border-radius: 14px; box-shadow: 0 8px 30px rgba(0,0,0,.4); font: 13px/1.4 system-ui, sans-serif;
+}
+#motion-lab.is-open { display: block; }
+.motion-lab-heading { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.motion-lab-heading span, #motion-lab small { color: #b9c3d0; }
+#motion-lab-tilt { margin-top: 12px; padding: 10px; border-radius: 8px; background: #303b49; font-variant-numeric: tabular-nums; }
+#motion-lab-status { min-height: 36px; margin: 10px 0; }
+.motion-lab-actions { display: flex; gap: 8px; }
+.motion-lab-actions button {
+  flex: 1; padding: 10px 8px; border: 0; border-radius: 8px; color: #15202b;
+  background: #e6edf5; font: 600 12px system-ui, sans-serif;
+}
+.motion-lab-actions button:disabled { opacity: .4; }
