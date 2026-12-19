@@ -1,5 +1,4 @@
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js';
-import { createActivePerceptionAgent } from './active-perception-agent.js';
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x222831);
@@ -83,10 +82,6 @@ window.addEventListener('pointermove', (event) => {
   rotateCamera(dx * 0.005, dy * 0.005);
 });
 
-// Physical active-perception robot
-const status = document.getElementById('status');
-const agent = createActivePerceptionAgent(THREE, scene, room, status);
-document.getElementById('robot-start').addEventListener('click', () => agent.start());
 
 // VR rendering
 let vrMode = false;
@@ -132,9 +127,6 @@ if ('ResizeObserver' in window) {
 let previousTime = 0;
 function animate(time = 0) {
   requestAnimationFrame(animate);
-  const delta = Math.min((time - previousTime) / 1000 || 0, 0.05);
-  previousTime = time;
-  agent.update(delta);
 
   if (vrMode) {
     const width = gameElement.clientWidth / 2;
