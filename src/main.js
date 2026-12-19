@@ -61,6 +61,10 @@ async function startEngine() {
       camera.rotation.set(pitch, yaw, 0, 'YXZ');
     }
     
+    // One active right-side touch owns camera look at a time.
+    // Extra fingers are ignored until the first touch is released.
+    let lookPointer = null;
+
     // Double-tap jump on the right side of the screen.
     let verticalVelocity = 0;
     const groundY = 1.6;
@@ -81,6 +85,8 @@ async function startEngine() {
 
     renderer.domElement.addEventListener('pointerdown', (event) => {
       if (event.pointerType !== 'touch' || event.clientX < window.innerWidth * 0.48) return;
+      // Do not let a second finger interfere with the active look gesture.
+      if (lookPointer !== null) return;
       rightTapPointer = event.pointerId;
       rightTapStartX = event.clientX;
       rightTapStartY = event.clientY;
@@ -107,20 +113,25 @@ async function startEngine() {
 
     
     // Look: drag on the right side on touch devices, or anywhere with a mouse.
-    let dragging = false;
+    // Only the first active look pointer may turn the camera.
     let lastX = 0;
     let lastY = 0;
     renderer.domElement.addEventListener('pointerdown', (event) => {
+      if (lookPointer !== null) return;
       if (event.pointerType === 'touch' && event.clientX < window.innerWidth * 0.48) return;
-      dragging = true;
+      lookPointer = event.pointerId;
       lastX = event.clientX;
       lastY = event.clientY;
       renderer.domElement.setPointerCapture(event.pointerId);
     });
-    window.addEventListener('pointerup', () => { dragging = false; });
-    window.addEventListener('pointercancel', () => { dragging = false; });
+    function releaseLookPointer(event) {
+      if (event.pointerId !== lookPointer) return;
+      lookPointer = null;
+    }
+    window.addEventListener('pointerup', releaseLookPointer);
+    window.addEventListener('pointercancel', releaseLookPointer);
     window.addEventListener('pointermove', (event) => {
-      if (!dragging) return;
+      if (event.pointerId !== lookPointer) return;
       const dx = event.clientX - lastX;
       const dy = event.clientY - lastY;
       lastX = event.clientX;
