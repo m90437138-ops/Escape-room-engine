@@ -144,7 +144,7 @@ async function startEngine() {
           if (tiltFromStart >= 8 && jumpTiltArmed) {
             jumpTiltArmed = false;
             jump();
-          } else if (tiltFromStart <= 5) {
+          } else if (tiltFromStart <= 7) {
             jumpTiltArmed = true;
           }
         }
