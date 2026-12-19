@@ -60,9 +60,6 @@ function rotateCamera(dx, dy) {
   camera.rotation.set(pitch, yaw, 0, 'YXZ');
 }
 
-document.getElementById('turn-left').addEventListener('click', () => rotateCamera(0.35, 0));
-document.getElementById('turn-right').addEventListener('click', () => rotateCamera(-0.35, 0));
-
 let dragging = false;
 let lastX = 0;
 let lastY = 0;
@@ -83,40 +80,11 @@ window.addEventListener('pointermove', (event) => {
 });
 
 
-// VR rendering
-let vrMode = false;
-const vrFrame = document.getElementById('vr-frame');
-const viewsContainer = document.getElementById('views');
-const vrButton = document.getElementById('vr-toggle');
-const leftCamera = new THREE.PerspectiveCamera(75, 1, 0.1, 100);
-const rightCamera = new THREE.PerspectiveCamera(75, 1, 0.1, 100);
-
-vrButton.addEventListener('click', () => {
-  vrMode = !vrMode;
-  document.body.classList.toggle('vr', vrMode);
-  vrFrame.classList.toggle('hidden', !vrMode);
-  viewsContainer.style.display = vrMode ? 'grid' : 'block';
-  viewsContainer.style.gridTemplateColumns = vrMode ? '1fr 1fr' : '1fr';
-});
-
-function syncCamera(source, target, eyeOffset) {
-  target.position.copy(source.position);
-  const offset = new THREE.Vector3(eyeOffset, 0, 0).applyQuaternion(source.quaternion);
-  target.position.add(offset);
-  target.quaternion.copy(source.quaternion);
-  target.fov = source.fov;
-  target.near = source.near;
-  target.far = source.far;
-  target.updateProjectionMatrix();
-}
-
 function resizeRenderer() {
   const width = gameElement.clientWidth;
   const height = gameElement.clientHeight;
-  if (!vrMode) {
-    camera.aspect = width / height;
-    camera.updateProjectionMatrix();
-  }
+  camera.aspect = width / height;
+  camera.updateProjectionMatrix();
   renderer.setSize(width, height, false);
 }
 window.addEventListener('resize', resizeRenderer);
@@ -124,28 +92,10 @@ if ('ResizeObserver' in window) {
   new ResizeObserver(resizeRenderer).observe(gameElement);
 }
 
-let previousTime = 0;
-function animate(time = 0) {
+function animate() {
   requestAnimationFrame(animate);
-
-  if (vrMode) {
-    const width = gameElement.clientWidth / 2;
-    const height = gameElement.clientHeight;
-    leftCamera.aspect = width / height;
-    rightCamera.aspect = width / height;
-    syncCamera(camera, leftCamera, -0.032);
-    syncCamera(camera, rightCamera, 0.032);
-    renderer.setScissorTest(true);
-    renderer.setViewport(0, 0, width, height);
-    renderer.setScissor(0, 0, width, height);
-    renderer.render(scene, leftCamera);
-    renderer.setViewport(width, 0, width, height);
-    renderer.setScissor(width, 0, width, height);
-    renderer.render(scene, rightCamera);
-  } else {
-    renderer.setScissorTest(false);
-    renderer.setViewport(0, 0, gameElement.clientWidth, gameElement.clientHeight);
-    renderer.render(scene, camera);
-  }
+  renderer.setScissorTest(false);
+  renderer.setViewport(0, 0, gameElement.clientWidth, gameElement.clientHeight);
+  renderer.render(scene, camera);
 }
 animate();
