@@ -3,31 +3,25 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-
   <title>Escape Room Engine</title>
-
   <link rel="stylesheet" href="./style.css">
 </head>
-
 <body>
   <div id="game">
     <div id="views"></div>
-
     <div id="vr-frame" class="hidden">
       <div class="lens lens-left"></div>
       <div class="lens lens-right"></div>
       <div class="lens-divider"></div>
     </div>
-
     <div id="controls">
-      <button id="turn-left">◀</button>
+      <button id="turn-left" aria-label="Turn left">◀</button>
+      <button id="robot-start">Start Robot</button>
       <button id="vr-toggle">VR</button>
-      <button id="turn-right">▶</button>
+      <button id="turn-right" aria-label="Turn right">▶</button>
     </div>
-
-    <div id="status">Escape Room Engine</div>
+    <div id="status">Robot ready. Press Start Robot to begin its survey.</div>
   </div>
-
   <script type="module" src="./src/main.js"></script>
 </body>
 </html>
