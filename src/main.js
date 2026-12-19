@@ -46,11 +46,11 @@ async function startEngine() {
     platform(1.5, 0.5, -7.5, 2.4, 2.2, 0x4f9e91, true);
     platform(-0.2, 0.75, -10.8, 2.4, 2.2, 0x4f9e91, true);
     platform(-0.2, 1.05, -14.0, 3.0, 2.4, 0xd5a84b, true);
-    platform(-0.2, 1.05, -19.0, 4.0, 3.0, 0xd58b4b, true);
-    platform(-1.8, 1.35, -23.0, 1.8, 1.8, 0x8b83c7, true);
-    platform(0.0, 1.65, -26.0, 1.8, 1.8, 0x8b83c7, true);
-    platform(1.8, 1.95, -29.0, 1.8, 1.8, 0x8b83c7, true);
-    platform(1.8, 1.95, -33.0, 4.5, 4.0, 0x5c9b65, true);
+    platform(-0.2, 1.05, -17.5, 4.0, 3.0, 0xd58b4b, true);
+    platform(-1.8, 1.35, -21.5, 1.8, 1.8, 0x8b83c7, true);
+    platform(0.0, 1.65, -24.5, 1.8, 1.8, 0x8b83c7, true);
+    platform(1.8, 1.95, -27.5, 1.8, 1.8, 0x8b83c7, true);
+    platform(1.8, 1.95, -31.5, 4.5, 4.0, 0x5c9b65, true);
     // Simple distant scenery gives the course a horizon without obstructing play.
     const sun = new THREE.Mesh(new THREE.SphereGeometry(2.2, 20, 16), new THREE.MeshBasicMaterial({ color: 0xffe4a3 }));
     sun.position.set(-12, 16, -42);
