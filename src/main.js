@@ -61,6 +61,65 @@ async function startEngine() {
       camera.rotation.set(pitch, yaw, 0, 'YXZ');
     }
     
+    // Phone-shake jump. Motion access is enabled by the first screen touch
+    // so iOS can show its required permission prompt without adding a button.
+    let motionEnabled = false;
+    let lastShakeTime = 0;
+    let lastMotionSample = null;
+    let verticalVelocity = 0;
+    const groundY = 1.6;
+    let grounded = true;
+
+    function jump() {
+      if (!grounded) return;
+      grounded = false;
+      verticalVelocity = 4.8;
+    }
+
+    function handleDeviceMotion(event) {
+      const acceleration = event.acceleration;
+      let strength = 0;
+
+      if (acceleration && acceleration.x !== null &&
+          acceleration.y !== null && acceleration.z !== null) {
+        strength = Math.hypot(acceleration.x, acceleration.y, acceleration.z);
+      } else {
+        // Fallback for browsers that only expose acceleration including gravity.
+        const sample = event.accelerationIncludingGravity;
+        if (!sample || sample.x === null || sample.y === null || sample.z === null) return;
+        const current = { x: sample.x, y: sample.y, z: sample.z };
+        if (lastMotionSample) {
+          strength = Math.hypot(
+            current.x - lastMotionSample.x,
+            current.y - lastMotionSample.y,
+            current.z - lastMotionSample.z
+          );
+        }
+        lastMotionSample = current;
+      }
+
+      const now = performance.now();
+      if (strength > 13.5 && now - lastShakeTime > 650) {
+        lastShakeTime = now;
+        jump();
+      }
+    }
+
+    async function enableMotionJump() {
+      if (motionEnabled || !('DeviceMotionEvent' in window)) return;
+      try {
+        if (typeof DeviceMotionEvent.requestPermission === 'function') {
+          const permission = await DeviceMotionEvent.requestPermission();
+          if (permission !== 'granted') return;
+        }
+        window.addEventListener('devicemotion', handleDeviceMotion, { passive: true });
+        motionEnabled = true;
+      } catch (error) {
+        console.warn('Motion controls could not be enabled:', error);
+      }
+    }
+    document.addEventListener('pointerdown', enableMotionJump, { once: true });
+
     // Look: drag on the right side on touch devices, or anywhere with a mouse.
     // Only the first active look pointer may turn the camera.
     // Ignore additional touches until that pointer is released.
@@ -165,6 +224,12 @@ async function startEngine() {
     window.addEventListener('keyup', (event) => {
       keys[event.key.toLowerCase()] = false;
     });
+    window.addEventListener('keydown', (event) => {
+      if (event.code === 'Space') {
+        event.preventDefault();
+        jump();
+      }
+    });
     window.addEventListener('blur', () => {
       for (const key in keys) keys[key] = false;
       moveX = 0;
@@ -205,6 +270,20 @@ async function startEngine() {
       velocity.lerp(desiredVelocity, blend);
       camera.position.x += velocity.x * delta;
       camera.position.z += velocity.z * delta;
+
+      // Simple grounded jump physics, with a ceiling limit.
+      if (!grounded) {
+        verticalVelocity -= 13 * delta;
+        camera.position.y += verticalVelocity * delta;
+        if (camera.position.y <= groundY) {
+          camera.position.y = groundY;
+          verticalVelocity = 0;
+          grounded = true;
+        } else if (camera.position.y >= 2.65) {
+          camera.position.y = 2.65;
+          verticalVelocity = Math.min(0, verticalVelocity);
+        }
+      }
 
       // Keep the player inside the 10 x 10 room for now.
       camera.position.x = THREE.MathUtils.clamp(camera.position.x, -5 + playerRadius, 5 - playerRadius);
