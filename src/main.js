@@ -113,12 +113,108 @@ async function startEngine() {
           if (permission !== 'granted') return;
         }
         window.addEventListener('devicemotion', handleDeviceMotion, { passive: true });
+        window.addEventListener('deviceorientation', handleTiltSample, { passive: true });
         motionEnabled = true;
+        setLabStatus('Motion sensors connected. Ready to record.');
       } catch (error) {
         console.warn('Motion controls could not be enabled:', error);
       }
     }
     document.addEventListener('pointerdown', enableMotionJump, { once: true });
+
+    // Motion Lab: record a short tilt sequence and compare future attempts.
+    const labToggle = document.getElementById('motion-lab-toggle');
+    const labPanel = document.getElementById('motion-lab');
+    const labStatus = document.getElementById('motion-lab-status');
+    const labTilt = document.getElementById('motion-lab-tilt');
+    const recordButton = document.getElementById('motion-record');
+    const testButton = document.getElementById('motion-test');
+    let labMode = 'idle';
+    let capture = [];
+    let savedGesture = null;
+    let lastCaptureSample = 0;
+    const captureLength = 20;
+    const captureInterval = 80;
+
+    function setLabStatus(message) {
+      if (labStatus) labStatus.textContent = message;
+    }
+
+    function handleTiltSample(event) {
+      if (event.beta === null || event.gamma === null) return;
+      const beta = event.beta;
+      const gamma = event.gamma;
+      if (labTilt) labTilt.textContent = `Forward/back: ${beta.toFixed(0)}°   Left/right: ${gamma.toFixed(0)}°`;
+
+      if (labMode === 'idle') return;
+      const now = performance.now();
+      if (now - lastCaptureSample < captureInterval) return;
+      lastCaptureSample = now;
+
+      if (capture.length === 0) {
+        capture.push({ beta: 0, gamma: 0 });
+      } else {
+        capture.push({
+          beta: beta - capture[0].rawBeta,
+          gamma: gamma - capture[0].rawGamma
+        });
+      }
+      if (capture.length === 1) {
+        capture[0].rawBeta = beta;
+        capture[0].rawGamma = gamma;
+      }
+      if (capture.length >= captureLength) {
+        const signature = capture.map(point => ({ beta: point.beta, gamma: point.gamma }));
+        if (labMode === 'record') {
+          savedGesture = signature;
+          setLabStatus('Gesture saved in this session. Press Test, then repeat it.');
+        } else if (labMode === 'test') {
+          let total = 0;
+          for (let i = 0; i < captureLength; i++) {
+            const db = signature[i].beta - savedGesture[i].beta;
+            const dg = signature[i].gamma - savedGesture[i].gamma;
+            total += db * db + dg * dg;
+          }
+          const error = Math.sqrt(total / (captureLength * 2));
+          setLabStatus(error < 16 ? `Match! Similarity error: ${error.toFixed(1)}°` : `Not quite — error: ${error.toFixed(1)}°. Try the motion again.`);
+        }
+        labMode = 'idle';
+        capture = [];
+        recordButton.disabled = false;
+        testButton.disabled = !savedGesture;
+      }
+    }
+
+    labToggle.addEventListener('click', () => {
+      labPanel.classList.toggle('is-open');
+      if (labPanel.classList.contains('is-open') && !motionEnabled) {
+        setLabStatus('Allow motion access when your browser asks, then record a gesture.');
+      }
+    });
+
+    recordButton.addEventListener('click', () => {
+      if (!motionEnabled) {
+        setLabStatus('Motion sensors are not available or permission was denied. Reload and allow motion access.');
+        return;
+      }
+      capture = [];
+      lastCaptureSample = 0;
+      labMode = 'record';
+      recordButton.disabled = true;
+      testButton.disabled = true;
+      setLabStatus('Recording for about 1.6 seconds — move the phone now.');
+    });
+
+    testButton.addEventListener('click', () => {
+      if (!savedGesture || !motionEnabled) return;
+      capture = [];
+      lastCaptureSample = 0;
+      labMode = 'test';
+      recordButton.disabled = true;
+      testButton.disabled = true;
+      setLabStatus('Testing for about 1.6 seconds — repeat your saved movement.');
+    });
+
 
     // Look: drag on the right side on touch devices, or anywhere with a mouse.
     // Only the first active look pointer may turn the camera.
