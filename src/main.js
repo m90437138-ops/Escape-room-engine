@@ -140,11 +140,22 @@ async function startEngine() {
       if (labStatus) labStatus.textContent = message;
     }
 
+    // DeviceOrientation beta/gamma axes trade places when the phone
+    // rotates between portrait and landscape. Keep the lab axes consistent.
+    function getTiltAxes(rawBeta, rawGamma) {
+      const isLandscape = window.matchMedia('(orientation: landscape)').matches;
+      return isLandscape
+        ? { beta: rawGamma, gamma: rawBeta }
+        : { beta: rawBeta, gamma: rawGamma };
+    }
+
     function handleTiltSample(event) {
       if (event.beta === null || event.gamma === null) return;
-      const beta = event.beta;
-      const gamma = event.gamma;
-      if (labTilt) labTilt.textContent = `Forward/back: ${beta.toFixed(0)}°   Left/right: ${gamma.toFixed(0)}°`;
+      const axes = getTiltAxes(event.beta, event.gamma);
+      const beta = axes.beta;
+      const gamma = axes.gamma;
+      const orientationName = window.matchMedia('(orientation: landscape)').matches ? 'Landscape' : 'Portrait';
+      if (labTilt) labTilt.textContent = `${orientationName} · Beta: ${beta.toFixed(0)}°   Gamma: ${gamma.toFixed(0)}°`;
 
       if (labMode === 'idle') return;
       const now = performance.now();
@@ -184,6 +195,21 @@ async function startEngine() {
         testButton.disabled = !savedGesture;
       }
     }
+
+
+    function handleScreenOrientationChange() {
+      if (labMode !== 'idle') {
+        labMode = 'idle';
+        capture = [];
+        recordButton.disabled = false;
+        testButton.disabled = !savedGesture;
+        setLabStatus('Orientation changed. Recording cancelled — start again in this orientation.');
+      } else {
+        setLabStatus('Orientation changed. Beta and Gamma axes have been remapped.');
+      }
+    }
+    window.addEventListener('orientationchange', handleScreenOrientationChange);
+    window.addEventListener('resize', handleScreenOrientationChange);
 
     labToggle.addEventListener('click', () => {
       labPanel.classList.toggle('is-open');
