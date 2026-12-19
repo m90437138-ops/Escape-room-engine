@@ -31,12 +31,4 @@ button {
   min-width: 54px; touch-action: manipulation;
 }
 button:active { background: #444; }
-#robot-start { background: rgba(20,105,110,.95); border-color: #48cbd0; }
-#status {
-  position: absolute; top: max(12px, env(safe-area-inset-top)); left: 50%;
-  transform: translateX(-50%); z-index: 10; background: rgba(0,0,0,.72);
-  padding: 9px 13px; border-radius: 10px; font-size: 13px;
-  width: min(92%, 520px); text-align: center;
-}
 body.vr #controls { bottom: 12px; }
-body.vr #status { display: none; }
