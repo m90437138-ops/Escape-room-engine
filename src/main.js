@@ -226,9 +226,40 @@ async function startEngine() {
     const clock = new THREE.Clock();
     const walkSpeed = 2.6;
     const playerRadius = 0.38;
+    // Standard Gamepad API support: left stick moves, right stick looks,
+    // and A / Cross jumps. Polling is used because browser gamepad events
+    // do not provide continuous axis updates.
+    let previousJumpButton = false;
+    function applyGamepadDeadzone(value, deadzone = 0.14) {
+      return Math.abs(value) < deadzone ? 0 : value;
+    }
+
     function updateMovement(delta) {
       let inputX = moveX;
       let inputForward = -moveY;
+
+      const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+      let pad = null;
+      for (const candidate of pads) {
+        if (candidate && candidate.connected) { pad = candidate; break; }
+      }
+      if (pad) {
+        const leftX = applyGamepadDeadzone(pad.axes[0] || 0);
+        const leftY = applyGamepadDeadzone(pad.axes[1] || 0);
+        inputX += leftX;
+        inputForward -= leftY;
+
+        const rightX = applyGamepadDeadzone(pad.axes[2] || 0);
+        const rightY = applyGamepadDeadzone(pad.axes[3] || 0);
+        rotateCamera(rightX * 2.2 * delta, rightY * 2.2 * delta);
+
+        const jumpPressed = !!pad.buttons[0]?.pressed;
+        if (jumpPressed && !previousJumpButton) jump();
+        previousJumpButton = jumpPressed;
+      } else {
+        previousJumpButton = false;
+      }
+
       if (keys.w || keys.arrowup) inputForward += 1;
       if (keys.s || keys.arrowdown) inputForward -= 1;
       if (keys.d || keys.arrowright) inputX += 1;
